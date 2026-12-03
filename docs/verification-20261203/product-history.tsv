@@ -1,0 +1,20 @@
+0e88acf	Add isolated AI quota preview
+dca5581	Confirm absent build registration before accepting cleanup status
+7948ee0	Remove only build output registration during release packaging
+0dda400	Prepare offline AI quota v0.1.9 release and bound reset timestamps
+1eeea3a	Add offline AI quota panel with validated usage semantics
+bad9f9b	docs: make main the salary island development trunk
+1627140	design: redraw income wallet with Gemini 4
+3684d84	feat: add native animated income wallet
+f672717	Add persistent cumulative progress for long-term salary goals
+eeadc7d	Release v0.1.6 with clearer goal wage wording
+5b1c980	Release v0.1.5 with immediate salary recalculation
+6b72836	Release v0.1.4 removing file shelf and battery UI
+1e7dfb8	Add illustrated macOS first-open installation guide
+572bc9b	Show product walkthrough GIF on GitHub homepage
+f7e5c9d	Release v0.1.3 with heart wallet app icon
+cbb6935	Add visible quit action and unify user-facing product branding
+00b26cd	Present 薪动日常 on GitHub with product screenshot and v0.1.1 download
+3c65423	Rename app to 薪动日常 and apply reviewed salary and UI fixes
+797b685	Document Salary Island v0.1.0 preview for GitHub
+79b95ea	Add Salary Island local preview with salary countdown and milestone feedback
