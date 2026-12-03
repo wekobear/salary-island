@@ -124,13 +124,6 @@ enum SalaryEngine {
             a.effectiveDay == b.effectiveDay ? activation(of: a, in: versions) < activation(of: b, in: versions) : a.effectiveDay < b.effectiveDay
         }
     }
-    static func selected(_ key: String, versions: [SalaryVersion]) -> SalaryVersion? {
-        let ordered = civilOrder(versions)
-        return ordered.last(where: { $0.effectiveDay <= key }) ?? ordered.first
-    }
-    static func profile(for dayKey: String, versions: [SalaryVersion]) -> SalaryProfile {
-        selected(dayKey, versions: versions)?.profile ?? SalaryProfile()
-    }
     static func works(_ key: String, schedule: SalarySchedule) -> Bool {
         if let value = schedule.exceptions[key] { return value }
         return schedule.weekdays.contains(calendar(schedule.timeZoneID).component(.weekday, from: date(for: key, timeZoneID: schedule.timeZoneID)))
