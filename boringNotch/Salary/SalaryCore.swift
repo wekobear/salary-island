@@ -119,10 +119,13 @@ enum SalaryEngine {
         guard key.count == 10 else { return false }
         return dayKey(date(for: key, timeZoneID: timeZoneID), timeZoneID: timeZoneID) == key
     }
-    static func selected(_ key: String, versions: [SalaryVersion]) -> SalaryVersion? {
-        let ordered = versions.sorted { a, b in
+    private static func civilOrder(_ versions: [SalaryVersion]) -> [SalaryVersion] {
+        versions.sorted { a, b in
             a.effectiveDay == b.effectiveDay ? activation(of: a, in: versions) < activation(of: b, in: versions) : a.effectiveDay < b.effectiveDay
         }
+    }
+    static func selected(_ key: String, versions: [SalaryVersion]) -> SalaryVersion? {
+        let ordered = civilOrder(versions)
         return ordered.last(where: { $0.effectiveDay <= key }) ?? ordered.first
     }
     static func profile(for dayKey: String, versions: [SalaryVersion]) -> SalaryProfile {
@@ -167,13 +170,9 @@ enum SalaryEngine {
         let day = dayKey(now, timeZoneID: version.profile.schedule.timeZoneID)
         return (version, day, ledgerID(day: day, zone: version.profile.schedule.timeZoneID))
     }
-    static func plannedIntervals(_ key: String, version: SalaryVersion, versions: [SalaryVersion]) -> [SalaryInterval] {
+    private static func plannedIntervals(_ key: String, version: SalaryVersion, cutoff: Date?) -> [SalaryInterval] {
         let paid = intervals(key, schedule: version.profile.schedule)
-        let ordered = versions.sorted { activation(of: $0, in: versions) < activation(of: $1, in: versions) }
-        guard let index = ordered.firstIndex(where: { $0.id == version.id }), index > 0,
-              ordered[index - 1].profile.schedule.timeZoneID != version.profile.schedule.timeZoneID else { return paid }
-        // A timezone transition never earns retroactively in the destination's already elapsed hours.
-        let instant = activation(of: version, in: versions)
+        guard let instant = cutoff else { return paid }
         return paid.compactMap { interval in
             let start = max(interval.start, instant)
             return start < interval.end ? SalaryInterval(start: start, end: interval.end) : nil
@@ -186,23 +185,35 @@ enum SalaryEngine {
         let c = calendar(schedule.timeZoneID)
         let day = date(for: key, timeZoneID: schedule.timeZoneID)
         guard let month = c.dateInterval(of: .month, for: day) else { throw SalaryCalculationError("无法生成月度计划。") }
+        // Civil dates select the monthly plan. Absolute instants determine the
+        // first paid second after a zone change. These are distinct orderings.
+        let civil = civilOrder(versions)
+        let chronological = versions.sorted { activation(of: $0, in: versions) < activation(of: $1, in: versions) }
+        var cutoffs: [String: Date] = [:]
+        var seenIDs: Set<String> = []
+        for (index, item) in chronological.enumerated() where seenIDs.insert(item.id).inserted {
+            if index > 0 && chronological[index - 1].profile.schedule.timeZoneID != item.profile.schedule.timeZoneID {
+                cutoffs[item.id] = activation(of: item, in: versions)
+            }
+        }
+        var planIndex = 0
         var current = month.start
         var denominator: Int64 = 0
         while current < month.end {
             let dateKey = dayKey(current, timeZoneID: schedule.timeZoneID)
-            guard let planned = selected(dateKey, versions: versions) else { break }
+            while planIndex + 1 < civil.count && civil[planIndex + 1].effectiveDay <= dateKey {
+                planIndex += 1
+            }
+            let planned = civil[planIndex]
             try planned.profile.validate()
-            for interval in plannedIntervals(dateKey, version: planned, versions: versions) {
+            for interval in plannedIntervals(dateKey, version: planned, cutoff: cutoffs[planned.id]) {
                 denominator += Int64(interval.end.timeIntervalSince(interval.start))
             }
             current = c.date(byAdding: .day, value: 1, to: current)!
         }
         guard denominator > 0, denominator <= 32 * 86400 else { throw SalaryCalculationError("当月没有有效计薪时间，请检查工作日与休息日期。") }
-        let paid = plannedIntervals(key, version: version, versions: versions)
-        let ordered = versions.sorted { activation(of: $0, in: versions) < activation(of: $1, in: versions) }
-        let index = ordered.firstIndex(where: { $0.id == version.id }) ?? 0
-        let cutoff = index > 0 && ordered[index - 1].profile.schedule.timeZoneID != schedule.timeZoneID
-            ? activation(of: version, in: versions) : .distantPast
+        let paid = plannedIntervals(key, version: version, cutoff: cutoffs[version.id])
+        let cutoff = cutoffs[version.id] ?? .distantPast
         return SalarySnapshot(id: resolved.id, dayKey: key, versionID: version.id, monthlyCents: version.profile.monthlyCents, denominatorSeconds: denominator, intervals: paid,
             shiftStart: paid.isEmpty ? nil : max(moment(key, minute: schedule.startMinute, schedule: schedule), cutoff),
             shiftEnd: paid.isEmpty ? nil : moment(key, minute: schedule.endMinute, schedule: schedule), tax: version.profile.tax, timeZoneID: schedule.timeZoneID)

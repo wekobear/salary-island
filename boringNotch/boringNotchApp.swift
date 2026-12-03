@@ -217,7 +217,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.firstLaunch = false
         coordinator.helloAnimationRunning = false
         coordinator.showWhatsNew = false
-        _ = SalaryStore.shared
         SalaryStore.shared.requestOpenIsland = { [weak self] in self?.showSalaryIsland() }
 
         NotificationCenter.default.addObserver(
@@ -349,7 +348,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !SalaryStore.shared.configured {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { SalarySettingsWindow.shared.show() }
+            DispatchQueue.main.async { SalarySettingsWindow.shared.show() }
         }
 
         previousScreens = NSScreen.screens
