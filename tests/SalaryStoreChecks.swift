@@ -29,11 +29,59 @@ import Foundation
         SalaryEngine.date(for: day, timeZoneID: "Asia/Shanghai").addingTimeInterval(Double(hour*3600 + minute*60 + second))
     }
     static func time(_ hour: Int, _ minute: Int = 0, _ second: Int = 0) -> Date { time("2026-01-05", hour, minute, second) }
+    /// Enumerate all three-step privacy, demo and restart histories. Each
+    /// history owns its fixture and executes through the same store as the UI.
+    static func verifyStoreHistories(in root: URL, profile: SalaryProfile) throws {
+        for history in 0..<64 {
+            let url = root.appendingPathComponent("history-\(history).json")
+            var now = time(9)
+            var store = SalaryStore(storageURL: url, clock: { now }, startRuntime: false)
+            try store.saveProfile(profile)
+            var expectedPrivacy = false
+            var operations = history
+            for _ in 0..<3 {
+                switch operations % 4 {
+                case 0:
+                    expectedPrivacy.toggle()
+                    precondition(store.setPrivacy(expectedPrivacy))
+                case 1:
+                    store.startDemo()
+                case 2:
+                    store.endDemo()
+                default:
+                    store = SalaryStore(storageURL: url, clock: { now }, startRuntime: false)
+                    precondition(!store.isDemo)
+                }
+                operations /= 4
+                now = now.addingTimeInterval(1)
+                store.tick()
+                precondition(store.privacy == expectedPrivacy, "privacy history \(history)")
+                precondition(store.realTodayEvents.isEmpty, "demo leaked into ledger \(history)")
+                if expectedPrivacy {
+                    precondition(store.walletState.displayedProgress == 0 && !store.walletState.motionAllowed)
+                }
+            }
+        }
+        for schema in [-2, -1, 0, 2, 3, 99, Int.max] {
+            var unsupported = SalaryData()
+            unsupported.schema = schema
+            let url = root.appendingPathComponent("unsupported-\(schema).json")
+            let bytes = try JSONEncoder().encode(unsupported)
+            try bytes.write(to: url)
+            let store = SalaryStore(storageURL: url, startRuntime: false)
+            store.tick()
+            _ = store.toggleQuiet()
+            let retained = try Data(contentsOf: url)
+            precondition(store.errorMessage != nil && retained == bytes)
+        }
+        print("64 store histories and 7 unsupported schemas passed")
+    }
     static func main() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("SalaryStoreChecks-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let profile = SalaryProfile(monthlyCents: 1_760_000, tax: .afterTax, schedule: SalarySchedule(timeZoneID: "Asia/Shanghai"))
+        try verifyStoreHistories(in: root, profile: profile)
         var now = time(10)
         let url = root.appendingPathComponent("salary.json")
         let store = SalaryStore(storageURL: url, clock: { now }, startRuntime: false)
