@@ -2,7 +2,7 @@
 
 在工具栏看今天已经走完的计薪进度，点击钱包看倒计时和估算收入。想把它留在页面旁边，可以点击右上角的侧边栏按钮。
 
-[下载 Chrome 版 1.0.0](https://github.com/wekobear/salary-island/releases/download/chrome-v1.0.0/Salary-Island-Chrome-1.0.0.zip) · [查看隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wekobear/salary-island/issues)
+[下载 Chrome 版 1.0.1](https://github.com/wekobear/salary-island/releases/download/chrome-v1.0.1/Salary-Island-Chrome-1.0.1.zip) · [查看隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wekobear/salary-island/issues)
 
 ![使用虚构数据的面板演示](store/01-dashboard.png)
 
@@ -14,7 +14,7 @@
 2. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的文件夹。
 3. 在 Chrome 的扩展菜单中固定「薪动日常」。点击图标，选择「先看奶茶演示」体验虚构数据，或输入月薪与作息，预览并保存。
 
-加载已解压的版本需要手动更新。更新前请保留原文件夹，覆盖其中的扩展文件后在扩展管理页点重新加载。卸载或换用不同扩展 ID 可能使原本机数据不可用。此版本不读取 Mac 应用的数据，也不自动与其他浏览器或安装渠道同步。
+加载已解压的版本需要手动更新。更新前请保留原文件夹，覆盖其中的扩展文件后在扩展管理页点重新加载。卸载或换用不同扩展 ID 可能使原本机数据不可用。从 1.0.0 在原目录更新后，首次读取会自动加密旧记录。扩展用 AES-256-GCM 加密本机设置和记录。请勿随意清除浏览器中的扩展密钥，失去密钥后无法恢复。使用同一浏览器配置的人仍能打开面板查看数据。此版本不读取 Mac 应用的数据，也不自动与其他浏览器或安装渠道同步。
 
 ## 计薪规则
 
