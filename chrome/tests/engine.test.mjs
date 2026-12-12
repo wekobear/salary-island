@@ -67,9 +67,9 @@ test('history selects each civil plan, uses the first schedule for the denominat
   assert.equal(result.monthSeconds, denominator);
   assert.equal(result.dayCents, Math.floor(3_520_000 * 9 * 3600 / denominator));
   const beforePlan = snapshot(history, at('2026-01-02', '18:00'));
-  assert.deepEqual([beforePlan.earnedCents, beforePlan.hourlyYuan, beforePlan.monthSeconds], [0, 0, denominator]);
+  assert.deepEqual([beforePlan.earnedCents, beforePlan.hourlyYuan, beforePlan.monthSeconds], [0, 0, 22 * 8 * 3600]);
   assert.equal(cumulative(history, '2025-12-01', at('2026-01-16', '19:00')),
-    9 * Math.floor(1_760_000 * 8 * 3600 / denominator) + result.dayCents);
+    9 * 80000 + result.dayCents);
   assert.equal(cumulative(history, '2026-01-17', at('2026-01-16', '19:00')), 0);
 });
 
@@ -87,7 +87,7 @@ test('preview edits, corrections, same-day overrides, clock rollback and zero-wo
   assert.equal(read(), 165000);
   history[2].exceptions['2026-01-06'] = false;
   assert.equal(snapshot(history, at('2026-01-06', '10:00')).state, 'rest');
-  assert.equal(read(), Math.floor(3_520_000 / 21));
+  assert.equal(read(), 160000);
   const exceptions = Object.fromEntries(Array.from({ length: 31 }, (_, i) =>
     ['2026-01-' + String(i + 1).padStart(2, '0'), false]));
   const rest = snapshot([plan({ exceptions })], monday('10:00'));
@@ -127,5 +127,31 @@ test('seeded histories preserve exact integer cents, daily bounds and cross-mont
     }
     assert.equal(cumulative(history, '2026-01-01', now), total, 'seed 20261212 trial ' + trial);
     assert.equal(cumulative(structuredClone(history), '2026-01-01', now), total);
+  }
+});
+
+test('each new plan preserves all settled days and projects only its own remaining month', () => {
+  for (let change = 2; change <= 31; change++) {
+    for (const paidBreak of [false, true]) {
+      const date = '2026-01-' + String(change).padStart(2, '0');
+      const day = at(date, '00:00');
+      const history = [plan({ days: [0, 1, 2, 3, 4, 5, 6] })];
+      if (change > 10) history.push(plan({ from: '2026-01-10', days: [0, 1, 2, 3, 4, 5, 6],
+        hasBreak: false, end: '16:00', monthlyCents: 1_234_567 }));
+      const previous = cumulative(history, '2026-01-01', day - 1);
+      const yesterday = snapshot(history, day - 1);
+      history.push(plan({ from: date, monthlyCents: 2_345_678, paidBreak, end: '20:00',
+        days: [0, 1, 2, 3, 4, 5, 6], exceptions: { '2026-01-01': false } }));
+      assert.deepEqual(snapshot(history, day - 1), yesterday);
+      assert.equal(cumulative(history, '2026-01-01', day - 1), previous);
+      assert.equal(cumulative(history, '2026-01-01', day), previous);
+      const priorHours = Math.min(9, change - 1) * 8 + Math.max(0, change - 10) * 7;
+      const hours = paidBreak ? 11 : 10;
+      const projected = priorHours + (32 - change) * hours;
+      const end = day + 86_400_000 - 1;
+      assert.equal(snapshot(history, end).monthSeconds, projected * 3600);
+      assert.equal(cumulative(history, '2026-01-01', end),
+        previous + Math.floor(2_345_678 * hours / projected));
+    }
   }
 });

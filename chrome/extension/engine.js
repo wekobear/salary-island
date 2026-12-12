@@ -138,23 +138,36 @@ function cents(monthly, seconds, denominator) {
 function monthPlan(plans, key) {
   const first = civilDay(key + '-01');
   const entries = new Map();
+  const projection = new Map();
   let index = 0;
+  let active;
+  let priorSeconds = 0;
   let monthSeconds = 0;
+  let settled = 0;
   for (let day = first; day < first + 31 * DAY; day += DAY) {
     const date = isoDay(day);
     if (!date.startsWith(key)) break;
     while (index + 1 < plans.length && plans[index + 1].from <= date) index++;
     const plan = plans[index];
-    const work = shift(plan, day, date);
-    monthSeconds += work.total;
-    entries.set(date, { ...work, monthly: plan.monthlyCents });
-  }
-  let settled = 0;
-  for (const [date, entry] of entries) {
-    entry.monthSeconds = monthSeconds;
-    entry.prior = settled;
-    entry.dayCents = cents(entry.monthly, entry.total, monthSeconds);
-    if (date >= plans[0].from) settled += entry.dayCents;
+    if (plan !== active) {
+      // Freeze each past day's rate. A new plan replaces only the projection
+      // from its effective day to month end, retaining prior scheduled hours.
+      active = plan;
+      monthSeconds = priorSeconds;
+      for (let next = day; next < first + 31 * DAY; next += DAY) {
+        const projectedDate = isoDay(next);
+        if (!projectedDate.startsWith(key)) break;
+        const work = shift(plan, next, projectedDate);
+        projection.set(projectedDate, work);
+        monthSeconds += work.total;
+      }
+    }
+    const work = projection.get(date);
+    const monthly = plan.monthlyCents;
+    const dayCents = cents(monthly, work.total, monthSeconds);
+    entries.set(date, { ...work, monthly, monthSeconds, dayCents, prior: settled });
+    priorSeconds += work.total;
+    if (date >= plans[0].from) settled += dayCents;
   }
   return { entries, settled };
 }
