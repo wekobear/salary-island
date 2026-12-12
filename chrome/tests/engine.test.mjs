@@ -66,7 +66,8 @@ test('history selects each civil plan, uses the first schedule for the denominat
   const denominator = (11 * 8 + 11 * 9) * 3600;
   assert.equal(result.monthSeconds, denominator);
   assert.equal(result.dayCents, Math.floor(3_520_000 * 9 * 3600 / denominator));
-  assert.equal(snapshot(history, at('2026-01-02', '18:00')).earnedCents, 0);
+  const beforePlan = snapshot(history, at('2026-01-02', '18:00'));
+  assert.deepEqual([beforePlan.earnedCents, beforePlan.hourlyYuan, beforePlan.monthSeconds], [0, 0, denominator]);
   assert.equal(cumulative(history, '2025-12-01', at('2026-01-16', '19:00')),
     9 * Math.floor(1_760_000 * 8 * 3600 / denominator) + result.dayCents);
   assert.equal(cumulative(history, '2026-01-17', at('2026-01-16', '19:00')), 0);

@@ -184,7 +184,7 @@ function current(schedule, now) {
   const date = dateKey(now, schedule.zone);
   const entry = schedule.month(date.slice(0, 7)).entries.get(date);
   const { monthly, monthSeconds, start, end, total, intervals } = entry;
-  const hourlyYuan = monthSeconds ? monthly * 36 / monthSeconds : 0;
+  const hourlyYuan = date >= schedule.from && monthSeconds ? monthly * 36 / monthSeconds : 0;
   if (date < schedule.from || !total) {
     return { date, state: 'rest', remaining: 0, elapsed: 0, total: 0,
       earnedCents: 0, dayCents: 0, hourlyYuan, monthSeconds };
