@@ -1,0 +1,14 @@
+{
+  "name": "salary-island-chrome",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "browser": "node tests/browser.mjs",
+    "pack": "python3 package.py"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
