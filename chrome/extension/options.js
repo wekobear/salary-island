@@ -30,6 +30,7 @@ function showPage() {
   const key = Object.hasOwn(pages, hash) ? hash : 'plan';
   const [title, subtitle] = pages[key];
   const locked = state.privacy && key !== 'privacy';
+  if (state.privacy) invalidatePreview();
   byId('heading').textContent = title;
   byId('subtitle').textContent = locked ? '隐私模式下只显示时间信息。' : subtitle;
   byId('locked').hidden = !locked;
@@ -64,6 +65,8 @@ function updateBreak() {
 function invalidatePreview() {
   preview = null;
   byId('estimate').hidden = true;
+  byId('daily').textContent = '';
+  byId('hourly').textContent = '';
   byId('savePlan').hidden = true;
   byId('preview').hidden = false;
   byId('preview').textContent = state.history.length ? '预览变更' : '看看我的时薪';
@@ -145,7 +148,6 @@ function updateGoalCount() {
 function addGoal(goal) {
   const row = byId('goalTemplate').content.firstElementChild.cloneNode(true);
   row.dataset.id = goal?.id ?? crypto.randomUUID();
-  if (goal?.from) row.dataset.from = goal.from;
   row.querySelector('.name').value = goal?.name ?? '';
   row.querySelector('.amount').value = goal?.cents ? (goal.cents / 100).toFixed(2) : '';
   row.querySelector('.mode').value = goal?.mode ?? 'daily';
@@ -187,7 +189,9 @@ async function syncExternal() {
       return;
     }
     if (latest.revision === state.revision) return;
-    if (!dirtyPlan && !dirtyGoals) {
+    // A reset in another tab must also discard any drafts based on the deleted records.
+    const cleared = state.history.length > 0 && latest.history.length === 0;
+    if (cleared || (!dirtyPlan && !dirtyGoals)) {
       renderAll(latest);
       return;
     }
@@ -319,9 +323,13 @@ function bindControls() {
       const goals = [...byId('goalRows').children].map(row => {
         const name = row.querySelector('.name').value.trim();
         if (!name) throw new Error('请填写目标名称。');
+        const id = row.dataset.id;
+        const mode = row.querySelector('.mode').value;
+        const previous = state.goals.find(goal => goal.id === id);
+        const continuing = mode === 'cumulative' && previous?.mode === 'cumulative';
         return {
-          id: row.dataset.id, name, mode: row.querySelector('.mode').value,
-          cents: cents(row.querySelector('.amount').value), from: row.dataset.from || today,
+          id, name, mode, cents: cents(row.querySelector('.amount').value),
+          from: continuing && previous.from ? previous.from : today,
         };
       });
       persist({ goals }, '快乐清单已保存。');
