@@ -1,12 +1,13 @@
 {
   "name": "salary-island-chrome",
-  "version": "1.0.1",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "browser": "node tests/browser.mjs",
-    "pack": "python3 package.py"
+    "pack": "python3 package.py",
+    "bump": "node version.mjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.9",

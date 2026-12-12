@@ -33,7 +33,7 @@
 - sidePanel 用于按用户选择在 Chrome 侧边栏持续显示同一计薪面板。
 - 无主机权限，不读取网页，无远程代码，无广告或第三方数据服务。
 - 数据处理涉及用户输入的薪酬财务信息、作息和自定义目标，仅在设备本地处理并加密保存。隐私政策中已说明目的、存储位置、保留与删除方法。
-- [隐私政策](https://github.com/wekobear/salary-island/blob/chrome-v1.0.1/chrome/PRIVACY.md)
+- [隐私政策](https://github.com/wekobear/salary-island/blob/chrome-v0.0.1/chrome/PRIVACY.md)
 - [支持与反馈](https://github.com/wekobear/salary-island/issues)
 
 ## 测试路径
