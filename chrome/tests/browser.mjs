@@ -37,7 +37,7 @@ try {
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
   const base = 'chrome-extension://' + new URL(worker.url()).host + '/';
   console.log('Chrome', context.browser().version());
-  const stored = () => worker.evaluate(async () => (await chrome.storage.local.get('salaryIsland')).salaryIsland);
+  const rawStored = () => worker.evaluate(async () => (await chrome.storage.local.get('salaryIsland')).salaryIsland);
   const badge = () => worker.evaluate(() => chrome.action.getBadgeText({}));
   const contexts = () => worker.evaluate(async () => (await chrome.runtime.getContexts({})).map(c => c.contextType));
   const visit = async path => {
@@ -51,6 +51,15 @@ try {
     await p.screenshot({ path: resolve(screenshots, name + '.png'), animations: 'disabled' });
   };
   const options = await visit('options.html');
+  const stored = () => options.evaluate(async () => (await import('./store.js')).readState());
+  const assertEncrypted = async () => {
+    const raw = await rawStored();
+    assert.deepEqual(Object.keys(raw).sort(), ['ciphertext', 'iv', 'schema']);
+    assert.equal(raw.schema, 2);
+    assert.equal(Buffer.from(raw.iv, 'base64').length, 12);
+    assert.ok(Buffer.from(raw.ciphertext, 'base64').length > 16);
+    assert.doesNotMatch(JSON.stringify(raw), /monthlyCents|周末去海边看日落/);
+  };
   await options.locator('#salary').waitFor();
   await worker.evaluate(() => chrome.action.openPopup());
   await until(async () => (await contexts()).includes('POPUP'), 'Chrome action popup failed to open');
@@ -92,19 +101,19 @@ try {
   await view.locator('#welcome').waitFor();
   await view.locator('#demo').click();
   await view.locator('#mode').waitFor();
-  assert.equal(await stored(), undefined);
+  assert.equal(await rawStored(), undefined);
   assert.equal(await view.locator('#amount').innerText(), '¥19.99');
   await view.clock.setFixedTime(new Date('2026-01-05T14:17:06+08:00'));
   await view.locator('#list .done').waitFor();
   await view.locator('#endDemo').click();
   await view.locator('#welcome').waitFor();
-  assert.equal(await stored(), undefined);
+  assert.equal(await rawStored(), undefined);
   console.log('Demo reaches threshold without storing a plan');
   await options.bringToFront();
   await options.locator('#salary').fill('0.00');
   await options.locator('#preview').click();
   await options.locator('#status.error').waitFor();
-  assert.equal(await stored(), undefined);
+  assert.equal(await rawStored(), undefined);
   await options.locator('#salary').fill('17600.00');
   await options.locator('#preview').click();
   await options.locator('#estimate').waitFor();
@@ -126,6 +135,8 @@ try {
   await until(async () => (await stored()).goals[0].cents === 52000, 'Goal save failed');
   await options.locator('main:not([inert])').waitFor();
   await capture(options, '03-goals');
+  const legacy = await stored();
+  await assertEncrypted();
   await view.bringToFront();
   await view.reload();
   await view.locator('#dashboard').waitFor();
@@ -167,6 +178,19 @@ try {
   await view.bringToFront();
   await view.locator('#welcome').waitFor();
   assert.equal(await worker.evaluate(async () => (await chrome.alarms.getAll()).length), 0);
+  // Recreate a schema-1 installation from the synthetic plan and goals.
+  // A fresh options document must decrypt the migrated record on its own.
+  legacy.schema = 1;
+  legacy.revision = (await stored()).revision + 1;
+  await options.evaluate(value => chrome.storage.local.set({ salaryIsland: value }), legacy);
+  assert.deepEqual(await stored(), legacy);
+  await assertEncrypted();
+  await options.reload();
+  await until(async () => (await options.locator('#salary').inputValue()) === '17600.00',
+    'Migrated plan missing after reload');
+  assert.deepEqual(await stored(), legacy);
+  await assertEncrypted();
+  console.log('Encrypted local record and schema-1 migration survive reload');
   assert.deepEqual(problems, []);
   console.log('PASS real MV3 install, setup, calculation, storage, goals, privacy, stale drafts, reset, no web requests');
 } finally {

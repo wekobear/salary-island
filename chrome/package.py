@@ -12,7 +12,7 @@ manifest = json.loads((source / "manifest.json").read_text())
 assert manifest["manifest_version"] == 3
 assert manifest["version"] == json.loads((root / "package.json").read_text())["version"]
 files = [
-    "manifest.json", "engine.js", "store.js", "wallet.js", "worker.js",
+    "manifest.json", "engine.js", "store.js", "vault.js", "wallet.js", "worker.js",
     "popup.html", "popup.css", "popup.js", "options.html", "options.css", "options.js",
     *manifest["icons"].values()
 ]

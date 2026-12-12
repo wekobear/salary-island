@@ -1,6 +1,6 @@
 {
   "name": "salary-island-chrome",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "pack": "python3 package.py"
   },
   "devDependencies": {
+    "fake-indexeddb": "^6.2.9",
     "playwright": "1.66.0"
   }
 }

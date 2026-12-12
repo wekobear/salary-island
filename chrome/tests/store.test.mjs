@@ -1,7 +1,8 @@
+import 'fake-indexeddb/auto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { setImmediate as flush } from 'node:timers/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { KEY, defaultPlan, clearState, readState, saveState } from '../extension/store.js';
 import { snapshot } from '../extension/engine.js';
 
@@ -74,6 +75,108 @@ async function configure() {
   return saveState({ ...await readState(), history: [plan()] });
 }
 
+function legacy() {
+  return {
+    schema: 1, revision: 42, privacy: true, badge: false,
+    history: [
+      plan({ exceptions: { '2026-01-17': true } }),
+      plan({ from: '2026-02-01', monthlyCents: 987_654_321, paidBreak: true }),
+    ],
+    goals: [{ id: 'synthetic-only', name: '虚构的海边旅行', cents: 350_000, mode: 'cumulative', from: '2026-01-07' }],
+  };
+}
+
+function assertEncrypted(record) {
+  assert.deepEqual(Object.keys(record).sort(), ['ciphertext', 'iv', 'schema']);
+  assert.equal(record.schema, 2);
+  for (const field of ['iv', 'ciphertext']) {
+    assert.equal(typeof record[field], 'string');
+    const bytes = Buffer.from(record[field], 'base64');
+    assert.equal(bytes.toString('base64'), record[field]);
+    if (field === 'iv') assert.equal(bytes.length, 12);
+    else assert.ok(bytes.length > 16);
+  }
+  const payload = Buffer.from(record.ciphertext, 'base64').toString('utf8');
+  for (const text of [JSON.stringify(record), payload]) {
+    assert.doesNotMatch(text, /monthlyCents|987654321|虚构的海边旅行|synthetic-only|Asia\/Shanghai/);
+  }
+}
+
+test('concurrent first reads migrate v1 once without changing revision, history or preferences', async t => {
+  const session = browser(t);
+  session.data = legacy();
+  const responses = await Promise.all(Array.from({ length: 8 }, () => readState()));
+  for (const value of responses) assert.deepEqual(value, legacy());
+  assertEncrypted(session.data);
+  const encrypted = structuredClone(session.data);
+  const reopened = await import('../extension/store.js?another-page');
+  assert.deepEqual(await reopened.readState(), legacy());
+  assert.deepEqual(session.data, encrypted);
+  assert.equal(session.writes, 1);
+});
+
+test('interrupted migration preserves the original record and can retry', async t => {
+  const session = browser(t);
+  session.data = legacy();
+  session.full = true;
+  await assert.rejects(readState());
+  assert.deepEqual(session.data, legacy());
+  assert.equal(session.writes, 0);
+  session.full = false;
+  assert.deepEqual(await readState(), legacy());
+  assertEncrypted(session.data);
+  assert.equal(session.writes, 1);
+});
+
+test('every migration, repeated save and reset uses a fresh IV and no cleartext fields', async t => {
+  const session = browser(t);
+  session.data = legacy();
+  const ivs = new Set();
+  function checkWrite() {
+    assertEncrypted(session.data);
+    assert.ok(!ivs.has(session.data.iv), 'reused AES-GCM IV');
+    ivs.add(session.data.iv);
+  }
+  let current = await readState();
+  checkWrite();
+  for (let i = 0; i < 32; i++) {
+    const next = { ...current, privacy: Boolean(i & 1), badge: Boolean(i & 2) };
+    current = await saveState(next);
+    checkWrite();
+    assert.deepEqual(await readState(), { ...next, revision: next.revision + 1 });
+  }
+  await clearState(current.revision);
+  checkWrite();
+  assert.equal(ivs.size, session.writes);
+  assert.deepEqual((await readState()).history, []);
+});
+
+test('invalid IV, damaged ciphertext and authentication tag fail closed with no overwrite', async t => {
+  const session = browser(t);
+  const saved = await configure();
+  const original = structuredClone(session.data);
+  assertEncrypted(original);
+  const length = Buffer.from(original.ciphertext, 'base64').length;
+  const damaged = [{ ...original, iv: '' }, { ...original, ciphertext: 'invalid!' }];
+  for (const [field, offsets] of [['iv', [0, 11]], ['ciphertext', [0, Math.floor(length / 2), length - 1]]]) {
+    for (const offset of offsets) {
+      const bytes = Buffer.from(original[field], 'base64');
+      bytes[offset] ^= 1;
+      damaged.push({ ...original, [field]: bytes.toString('base64') });
+    }
+  }
+  for (const record of damaged) {
+    session.data = structuredClone(record);
+    await assert.rejects(readState());
+    await assert.rejects(saveState(saved));
+    await assert.rejects(clearState(saved.revision));
+    assert.deepEqual(session.data, record);
+    assert.equal(session.writes, 1);
+  }
+  session.data = original;
+  assert.deepEqual(await readState(), saved);
+});
+
 test('all six orders of plan, privacy and clear writers serialize at one revision', async t => {
   const session = browser(t);
   for (const order of ['pvc', 'pcv', 'vpc', 'vcp', 'cpv', 'cvp']) {
@@ -119,7 +222,7 @@ test('damaged or unknown stored state is never silently replaced by defaults, sa
   const good = await configure();
   const goal = good.goals[0];
   for (const invalid of [
-    null, { schema: 2 }, { revision: -1 }, { revision: 0.5 }, { privacy: 'false' }, { badge: 1 },
+    null, { schema: 2 }, { schema: 999 }, { revision: -1 }, { revision: 0.5 }, { privacy: 'false' }, { badge: 1 },
     { history: [plan({ monthlyCents: 0 })] }, { history: [plan(), plan()] },
     { history: [plan(), plan({ from: '2026-02-01', zone: 'UTC' })] },
     { history: [plan(), plan({ from: '2025-11-02' })] },
@@ -174,8 +277,17 @@ test('worker propagates privacy and plan changes, clears stale badges and cancel
   const session = browser(t);
   t.mock.method(Date, 'now', () => Date.parse('2026-01-05T11:00:00+08:00'));
   await import('../extension/worker.js');
+  let updates = 0;
   async function expectBadge(text, enabled) {
-    await flush();
+    // Decryption and IndexedDB can take multiple event-loop turns. Even two
+    // consecutive blank badges must come from distinct completed refreshes.
+    updates++;
+    const deadline = performance.now() + 3000;
+    while (session.badges.length < updates || session.alarms.size !== Number(enabled)) {
+      if (performance.now() >= deadline) assert.fail('worker did not complete refresh ' + updates);
+      await delay(2);
+    }
+    assert.equal(session.badges.length, updates);
     assert.equal(session.badges.at(-1), text);
     assert.equal(session.alarms.size, Number(enabled));
     if (enabled) assert.equal([...session.alarms.values()][0].periodInMinutes, 1);
@@ -192,10 +304,11 @@ test('worker propagates privacy and plan changes, clears stale badges and cancel
   await expectBadge('', false);
   const shown = await saveState({ ...off, badge: true });
   await expectBadge('50%', true);
-  session.data = { ...shown, schema: 999 };
+  const encrypted = structuredClone(session.data);
+  session.data = { ...encrypted, ciphertext: '' };
   chrome.runtime.onStartup.emit();
   await expectBadge('', false);
-  session.data = shown;
+  session.data = encrypted;
   chrome.runtime.onStartup.emit();
   await expectBadge('50%', true);
   await clearState(shown.revision);

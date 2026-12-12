@@ -35,7 +35,7 @@
           <h2>月薪</h2>
           <div class="panel">
             <label class="row" for="salary">固定月薪<span class="inline money">¥ <input id="salary" inputmode="decimal" placeholder="例如 12000.00" required aria-label="固定月薪，单位元"></span></label>
-            <p>按工作时间折算收入，不连接银行，也不计算个税。</p>
+            <p>月薪与作息仅用于估算收入和目标进度。保存时在本机加密，不上传。</p>
           </div>
         </section>
         <section>
@@ -69,7 +69,7 @@
             <p>保存后立即重算今天的收入。过去日期沿用原计划，月中调整后当月合计可能与月薪不同。</p>
           </div>
           <button class="primary" id="preview">看看我的时薪</button>
-          <button class="primary" type="button" id="savePlan" hidden>保存并立即更新</button>
+          <button class="primary" type="button" id="savePlan" hidden>同意并保存到本机</button>
         </footer>
       </form>
       <form id="goalForm" hidden autocomplete="off">
@@ -80,7 +80,7 @@
             <div id="goalRows"></div>
             <button id="addGoal" type="button">＋ 添加目标</button>
           </div>
-          <p>每日目标每天重新计算。切换到跨天累计后从当天开始，改名或改价会保留累计起点。</p>
+          <p>目标只用于计算进度，在本机加密保存。每日目标每天重新计算。切换到跨天累计后从当天开始，改名或改价会保留累计起点。</p>
         </section>
         <footer><button class="primary" id="saveGoals">保存快乐清单</button></footer>
       </form>
@@ -97,7 +97,7 @@
         <section>
           <h2>本机数据</h2>
           <div class="panel">
-            <p>月薪、作息和快乐清单保存在此浏览器的本地扩展存储中。</p>
+            <p>记录在当前浏览器内加密保存，不跨设备同步。使用同一浏览器配置的人仍可打开面板查看。</p>
             <button class="danger" id="clear">清除全部数据…</button>
           </div>
         </section>

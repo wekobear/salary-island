@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "薪动日常 · 下班倒计时与收入进度",
   "short_name": "薪动日常",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimum_chrome_version": "120",
   "description": "在 Chrome 工具栏和侧边栏查看下班倒计时、按秒估算的收入与每日或累计小目标。支持午休、补班、隐私遮蔽。数据只保存在本机。",
   "icons": {

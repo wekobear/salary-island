@@ -1,3 +1,4 @@
+import { seal, unseal } from './vault.js';
 import { dateKey, validatePlan } from './engine.js';
 
 export const KEY = 'salaryIsland';
@@ -57,23 +58,39 @@ function check(state) {
   return state;
 }
 
-export async function readState() {
+async function writeLocked(state) {
+  await chrome.storage.local.set({ [KEY]: await seal(state) });
+}
+
+async function readLocked() {
   const value = (await chrome.storage.local.get(KEY))[KEY];
-  return value === undefined ? initial() : check(value);
+  if (value === undefined) return initial();
+  if (value?.schema === SCHEMA) {
+    // Upgrade v1.0.0 once, without changing revisions or racing a concurrent edit.
+    // Keep the original intact on validation, encryption or storage failure.
+    const previous = check(value);
+    await writeLocked(previous);
+    return previous;
+  }
+  return check(await unseal(value));
+}
+
+export function readState() {
+  return navigator.locks.request(KEY, readLocked);
 }
 
 // A storage update can originate in a popup, a side panel or several settings
 // tabs. Serialize the read/compare/write cycle across all extension documents.
 function commit(revision, next) {
   return navigator.locks.request(KEY, async () => {
-    const current = await readState();
+    const current = await readLocked();
     if (current.revision !== revision) {
       throw new Error('另一处已更新设置，请刷新后重试。');
     }
     const state = next(current);
     state.revision = revision + 1;
     check(state);
-    await chrome.storage.local.set({ [KEY]: state });
+    await writeLocked(state);
     return state;
   });
 }
