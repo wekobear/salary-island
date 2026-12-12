@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>薪动日常 · 设置</title>
+  <link rel="icon" href="assets/icon32.png">
+  <link rel="stylesheet" href="options.css">
+  <script type="module" src="options.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><img src="assets/icon128.png" width="48" height="48" alt="">薪动日常</div>
+      <nav aria-label="设置">
+        <a href="#plan"><i class="clock" aria-hidden="true"></i>薪酬与作息</a>
+        <a href="#goals"><i class="gift" aria-hidden="true"></i>快乐清单</a>
+        <a href="#privacy"><i class="sliders" aria-hidden="true"></i>偏好与隐私</a>
+      </nav>
+      <a class="demo" href="popup.html?demo=1" target="_blank" rel="noopener">
+        <strong><span aria-hidden="true">▶</span> 播放奶茶演示</strong>
+        <small>在新页面体验虚构工资，不会写入你的记录。</small>
+      </a>
+    </aside>
+    <main>
+      <header><h1 id="heading">薪酬与作息</h1><p id="subtitle">填好月薪和工作时间，看看每小时能赚多少。</p></header>
+      <div id="conflict" hidden role="alert">其他页面已修改设置。重新载入会放弃当前未保存的修改。<button id="reload">重新载入</button></div>
+      <div id="locked" class="panel" hidden>
+        <h2>隐私模式已开启</h2>
+        <p>金额、作息和快乐清单都藏好了。</p>
+        <button id="unhide" class="primary">关闭隐私模式后编辑</button>
+      </div>
+      <form id="planForm" hidden autocomplete="off">
+        <section>
+          <h2>月薪</h2>
+          <div class="panel">
+            <label class="row" for="salary">固定月薪<span class="inline money">¥ <input id="salary" inputmode="decimal" placeholder="例如 12000.00" required aria-label="固定月薪，单位元"></span></label>
+            <p>按工作时间折算收入，不连接银行，也不计算个税。</p>
+          </div>
+        </section>
+        <section>
+          <h2>每周作息</h2>
+          <div class="panel">
+            <div class="row"><span id="dayLabel">工作日</span><div id="days" role="group" aria-labelledby="dayLabel"></div></div>
+            <div class="row">上下班<span class="inline"><input type="time" id="start" aria-label="上班时间" required>至<input type="time" id="end" aria-label="下班时间" required></span></div>
+            <label class="row">有午休<input type="checkbox" role="switch" id="hasBreak"></label>
+            <div class="row" id="breakTimes">午休时间<span class="inline"><input type="time" id="breakStart" aria-label="午休开始" required>至<input type="time" id="breakEnd" aria-label="午休结束" required></span></div>
+            <label class="row" id="paidRow">午休也计薪<input type="checkbox" role="switch" id="paidBreak"></label>
+            <label class="row">工作时区<input id="zone" list="zones" required spellcheck="false" aria-describedby="zoneHint"></label>
+            <datalist id="zones"></datalist>
+            <p id="zoneHint"></p>
+          </div>
+        </section>
+        <section>
+          <details class="panel">
+            <summary>临时休息与补班</summary>
+            <p>节假日和调休请手动添加，临时安排优先于每周作息。</p>
+            <div class="row exception">
+              <input id="exceptionDate" type="date" aria-label="临时安排日期">
+              <select id="exceptionType" aria-label="临时安排类型"><option value="rest">休息</option><option value="work">补班</option></select>
+              <button type="button" id="addException">加入计划</button>
+            </div>
+            <ul id="exceptions"></ul>
+          </details>
+        </section>
+        <footer>
+          <div id="estimate" hidden>
+            <div class="figures"><span>今日全天预计<strong id="daily"></strong></span><span>每小时<strong id="hourly"></strong></span></div>
+            <p>保存后立即重算今天的收入。过去日期沿用原计划，月中调整后当月合计可能与月薪不同。</p>
+          </div>
+          <button class="primary" id="preview">看看我的时薪</button>
+          <button class="primary" type="button" id="savePlan" hidden>保存并立即更新</button>
+        </footer>
+      </form>
+      <form id="goalForm" hidden autocomplete="off">
+        <section>
+          <h2>我的目标 <span id="count"></span></h2>
+          <div class="panel">
+            <p id="emptyGoals">添加一件喜欢的东西，看看还要工作多久。</p>
+            <div id="goalRows"></div>
+            <button id="addGoal" type="button">＋ 添加目标</button>
+          </div>
+          <p>每日目标每天重新计算，累计目标从开始日跨天保留。修改名称或金额会保留开始日。</p>
+        </section>
+        <footer><button class="primary" id="saveGoals">保存快乐清单</button></footer>
+      </form>
+      <div id="preferences" hidden>
+        <section>
+          <h2>显示</h2>
+          <div class="panel">
+            <label class="row">隐私模式<input type="checkbox" id="privacyToggle" role="switch"></label>
+            <p>隐藏收入、目标和工具栏进度，保留时间信息。</p>
+            <label class="row">工具栏显示计薪进度<input type="checkbox" id="badgeToggle" role="switch"></label>
+            <p>按当天已计薪时间占比显示。隐私模式下自动隐藏。</p>
+          </div>
+        </section>
+        <section>
+          <h2>本机数据</h2>
+          <div class="panel">
+            <p>月薪、作息和快乐清单保存在此浏览器的本地扩展存储中。</p>
+            <button class="danger" id="clear">清除全部数据…</button>
+          </div>
+        </section>
+      </div>
+      <div id="status" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+  <template id="goalTemplate">
+    <div class="goal">
+      <input class="name" aria-label="目标名称" placeholder="例如 一杯奶茶" maxlength="16" required>
+      <label class="inline money">¥ <input class="amount" aria-label="目标金额，单位元" inputmode="decimal" placeholder="金额" required></label>
+      <select class="mode" aria-label="进度方式"><option value="daily">每日目标</option><option value="cumulative">跨天累计</option></select>
+      <button type="button" class="remove" aria-label="移除目标">移除</button>
+    </div>
+  </template>
+  <dialog id="clearDialog" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">确定清除全部数据？</h2>
+    <p>此浏览器中的月薪、历史作息、快乐清单和偏好都会清除，无法恢复。</p>
+    <div class="actions"><button autofocus id="cancelClear">取消</button><button id="confirmClear" class="danger">确认清除</button></div>
+  </dialog>
+</body>
+</html>
