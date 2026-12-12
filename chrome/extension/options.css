@@ -117,3 +117,13 @@ dialog::backdrop { background: #000a; }
   .money input { width: min(150px,100%); }
   .goal .amount { width: 100%; }
 }
+/* Keep the entire weekly schedule above the action bar on laptop displays. */
+@media (min-width: 911px) and (max-height: 900px) {
+  main { padding-block: 24px 14px; }
+  aside { padding-block: 26px; }
+  section { margin-top: 14px; }
+  h2 { margin-bottom: 6px; }
+  .row { min-height: 46px; padding: 5px 0; }
+  .panel > p { padding: 9px 0; }
+  footer { margin-top: 10px; padding: 10px 0; }
+}

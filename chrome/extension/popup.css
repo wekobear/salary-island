@@ -1,0 +1,96 @@
+:root {
+  color-scheme: dark;
+  --bg: #101513;
+  --line: #2a3530;
+  --mint: #a5efbb;
+  --gold: #ffda91;
+  --muted: #a8b9b1;
+  background: #0b100e;
+  color: #eff5f1;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft Yahei", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+body, h1, h2, p { margin: 0 }
+body { min-width: 250px }
+body.popup { width: 390px; max-height: 600px; overflow-y: auto }
+main { background: var(--bg); padding: 13px 17px 15px; margin: auto; min-height: 100vh; max-width: 440px }
+@media (min-width: 540px) {
+  body:not(.popup) {
+    min-height: 100vh; display: grid; place-items: center;
+    padding: max(32px, 8vh) 0; background: radial-gradient(ellipse at 50% 5%, #1d372d 0, transparent 62%);
+  }
+  body:not(.popup) main { margin: 0; min-height: 0; width: 414px; padding: 20px; border: 1px solid #34473e; border-radius: 24px; box-shadow: 0 28px 80px #0007 }
+}
+header, nav, .topline, .today, .progress, .income, article, footer { display: flex; align-items: center }
+header { gap: 5px; margin: -2px -3px 12px -6px }
+nav { margin-left: auto; gap: 3px }
+h1 { font-size: 16px; font-weight: 650; letter-spacing: .03em; white-space: nowrap }
+button { cursor: pointer; font: inherit; color: inherit; background: none; border: none; padding: 0; transition: background .16s, color .16s }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+button:disabled { opacity: .6; cursor: default }
+svg { width: 18px; height: 18px; stroke-width: 1.75; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.icon { height: 32px; width: 32px; display: grid; place-items: center; border-radius: 11px; color: #cedad4 }
+.icon:hover, .icon[aria-pressed=true] { color: var(--mint); background: #273c31 }
+#mode { padding: 3px 7px; border-radius: 7px; font-size: 11px; background: #ffda911a; color: var(--gold); white-space: nowrap }
+#intro { width: 142px; height: 118px }
+#welcome { text-align: center; padding: 14px 6px 6px }
+.illustration { padding: 6px 0 18px; background: radial-gradient(ellipse closest-side, #32593e80, transparent) }
+#welcome h2 { font-size: 23px; letter-spacing: .02em; margin-bottom: 12px }
+#welcome p { color: var(--muted); line-height: 1.85 }
+.primary { background: var(--mint); color: #102c1e; display: block; width: 100%; padding: 12px; border-radius: 13px; font-weight: 650; margin: 28px 0 12px }
+.primary:hover { background: #c0fbd0 }
+.link { color: var(--mint); padding: 4px 0; font-size: 12px; white-space: nowrap }
+.link:hover { color: white; text-decoration: underline; text-underline-offset: 3px }
+#demo { font-size: 14px }
+#welcome small { display: block; margin-top: 23px; color: var(--muted) }
+.hero {
+  padding: 14px 17px; border-radius: 19px; border: 1px solid #345043;
+  background: radial-gradient(ellipse at 88% 70%, #3a604344, transparent 51%), linear-gradient(110deg, #1d352a, #16241f);
+}
+.topline, .today, footer { justify-content: space-between; gap: 8px }
+#date { font-size: 12px; color: #cedfd5 }
+.status { color: var(--mint); display: flex; gap: 6px; align-items: center; font-size: 12px }
+.status::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; box-shadow: 0 0 0 4px #a5efbb12 }
+.today { margin: 15px 0 12px }
+.today>div { min-width: 0; flex: 1 }
+.label, .rates { font-size: 12px; color: var(--muted) }
+.number { font: 650 37px/1.23 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: var(--mint); font-variant-numeric: tabular-nums; letter-spacing: -.025em; white-space: nowrap }
+.income { flex-wrap: wrap; gap: 2px 8px; margin-top: 6px }
+#amount { font-size: 19px; color: var(--gold); overflow-wrap: anywhere; line-height: 1.15 }
+#wallet { width: 96px; height: 80px; flex: none; filter: drop-shadow(0 6px 12px #0003) }
+#wallet.celebrate { animation: hop .45s ease-out }
+@keyframes hop { 40% { transform: translateY(-8px) scale(1.04) } }
+.progress { gap: 10px; color: var(--mint); font-size: 11px; font-weight: 600 }
+progress { display: block; flex: 1; width: 100%; height: 5px; appearance: none; border: 0; border-radius: 8px; overflow: hidden }
+progress::-webkit-progress-bar { background: #ffffff1d }
+progress::-webkit-progress-value { background: currentColor; border-radius: 8px; transition: width .2s }
+.rates { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 17px 0; text-align: center }
+.rates>div+div { border-left: 1px solid var(--line) }
+.rates strong { display: block; color: #e3ede7; font-size: 14px; margin-top: 3px; font-weight: 550; overflow-wrap: anywhere }
+.rates .small { font-size: 11px }
+.goals { border-top: 1px solid var(--line); padding-top: 12px }
+h2 { font-size: 14px; font-weight: 600 }
+article { gap: 11px; border-radius: 13px; background: #1c2320; padding: 12px; margin-top: 8px; color: var(--gold) }
+article.done { color: var(--mint); background: #1c2c23 }
+article svg { flex-shrink: 0 }
+.goalBody { flex: 1; min-width: 0 }
+.goalBody .topline { flex-wrap: wrap; gap: 3px 8px; margin-bottom: 7px }
+.goalBody b { font-size: 13px; font-weight: 500; color: #f2f5f3; overflow-wrap: anywhere }
+.goalBody small { font-size: 11px; overflow-wrap: anywhere }
+#empty, #more { text-align: center; width: 100%; margin: 9px 0 0 }
+#empty { padding: 20px 0; color: var(--muted); background: #1c2320; border-radius: 13px; font-size: 13px }
+footer { font-size: 11px; color: #9aaea3; padding-top: 13px }
+#error { padding: 14px; color: #ffd4b2; line-height: 1.6 }
+#toast { position: fixed; z-index: 2; bottom: 14px; left: 50%; transform: translateX(-50%); background: #e5f9ec; color: #0e271a; border-radius: 10px; width: max-content; max-width: 90%; padding: 9px 14px; font-size: 13px; box-shadow: 0 3px 16px #0006 }
+@media (max-width: 355px) {
+  main { padding: 11px }
+  .number { font-size: clamp(24px,9vw,31px) }
+  .hero { padding: 12px }
+  #wallet { width: 74px; height: 62px }
+  .rates strong { font-size: 12px }
+  .icon { width: 29px }
+  #mode { font-size: 10px; padding: 2px 4px }
+}
+@media (prefers-reduced-motion: reduce) { *, #wallet.celebrate { animation: none; transition: none } }
