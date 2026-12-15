@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "薪动日常 · 下班倒计时与收入进度",
   "short_name": "薪动日常",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "minimum_chrome_version": "120",
   "description": "在 Chrome 工具栏和侧边栏查看下班倒计时、按秒估算的收入与每日或累计小目标。支持午休、补班、隐私遮蔽。数据只保存在本机。",
   "icons": {
@@ -11,14 +11,23 @@
     "48": "assets/icon48.png",
     "128": "assets/icon128.png"
   },
-  "permissions": ["storage", "alarms", "sidePanel"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "sidePanel"
+  ],
   "action": {
     "default_title": "薪动日常",
     "default_popup": "popup.html"
   },
-  "side_panel": { "default_path": "popup.html" },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
   "options_page": "options.html",
-  "background": { "service_worker": "worker.js", "type": "module" },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
   }
