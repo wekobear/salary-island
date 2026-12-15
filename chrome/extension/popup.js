@@ -1,20 +1,37 @@
-import { snapshot, cumulative } from './engine.js';
+import { locale, formatMoney, paydayDistance } from './preferences.js';
+import { translate } from './popup-strings.js';
+import { snapshot, cumulative, dateKey } from './engine.js';
 import { readState, defaultPlan, saveState, KEY } from './store.js';
 import { drawWallet } from './wallet.js';
 
 const $ = id => document.getElementById(id);
-const currency = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
-const money = cents => currency.format(cents / 100);
-const statusLabels = {
-  before: ['还没上班', '距上班还有'],
-  working: ['计薪中', '距下班还有'],
-  break: ['午休中', '距下班还有'],
-  after: ['已下班', '今天的工作已结束'],
-  rest: ['休息日', '今天的安排']
-};
+const tr = key => translate(key, locale(state?.language || 'system'));
+const money = (cents, currency) => formatMoney(cents, currency, state?.language || 'system');
+function label(id, text) {
+ const control = $(id);
+ control.title = text;
+ control.setAttribute('aria-label',text);
+}
+function localize() {
+ document.documentElement.lang = locale(state?.language || 'system');
+ document.title = tr('brand');
+ document.querySelector('h1').textContent = tr('brand');
+ document.querySelector('.goals h2').textContent = tr('goals');
+ for (const id of ['mode','edit','endDemo','setup','demo']) $(id).textContent = tr(id);
+ for (const [id,key] of [['eye','privacy'],['panel','panel'],['settings','settings']]) label(id,tr(key));
+ $('welcome').querySelector('h2').textContent = tr('welcomeTitle');
+ $('welcome').querySelector('p').textContent = tr('welcomeBody');
+ $('welcome').querySelector('small').textContent = tr('local');
+ $('earnedLabel').textContent = tr('earned');
+ for (const id of ['second','minute','hour']) $(id).parentNode.firstChild.textContent = tr(id);
+ document.querySelector('.rates').setAttribute('aria-label',tr('estimate'));
+ $('progress').querySelector('progress').setAttribute('aria-label',tr('progress'));
+}
 const popup = chrome.extension.getViews({ type: 'popup' }).includes(window);
 document.body.classList.toggle('popup', popup);
 let windowId;
+let rateCurrency;
+let requestedSetup = false;
 let state;
 let demoStarted;
 let expanded = false;
@@ -33,8 +50,8 @@ function message(text) {
 
 function fail(error) {
   clearTimeout(timer);
-  for (const id of ['dashboard', 'welcome', 'eye', 'mode', 'toast']) $(id).hidden = true;
-  $('error').textContent = error.message || '加载失败，请重新打开。';
+  for (const id of ['dashboard', 'welcome', 'eye', 'mode', 'toast', 'switchView']) $(id).hidden = true;
+  $('error').textContent = tr('error');
   $('error').hidden = false;
 }
 
@@ -45,7 +62,7 @@ function countdown(seconds) {
 
 function rate(value, digits) {
   const min = 10 ** -digits;
-  return (value && value < min ? '<¥' + min.toFixed(digits) : '¥' + value.toFixed(digits));
+  return (value > 0 && value < min ? '<' : '') + formatMoney(Math.max(value > 0 ? min : 0,value)*100, rateCurrency, state.language, digits);
 }
 
 function setRate(id, value) {
@@ -57,22 +74,22 @@ function renderGoals(today, now) {
   const { privacy, goals, history } = state;
   $('edit').hidden = privacy || !!demoStarted;
   $('more').hidden = privacy || goals.length <= 2;
-  $('more').textContent = expanded ? '收起清单' : '查看全部 · ' + goals.length;
+  $('more').textContent = expanded ? tr('collapse') : tr('all') + ' · ' + goals.length;
   $('empty').hidden = !privacy && goals.length !== 0;
-  $('empty').textContent = privacy ? '金额和目标已隐藏，只管等下班。' : '给今天加一点小期待吧。';
+  $('empty').textContent = privacy ? tr('hidden') : tr('empty');
   const values = privacy ? [] : goals.map(goal => {
-    const earned = goal.mode === 'daily' ? today.earnedCents : cumulative(history, goal.from, now);
+    const earned = goal.mode === 'daily' ? (rateCurrency === (goal.currency || 'CNY') ? today.earnedCents : 0) : cumulative(history, goal.from, now,goal.currency || 'CNY');
     const done = earned >= goal.cents;
-    const label = goal.mode === 'daily' ? '今日' : '累计';
+    const label = goal.mode === 'daily' ? tr('daily') : tr('total');
     return {
-      name: goal.name, done,
-      detail: label + (done ? '已达成' : ' · 还差 ' + money(goal.cents - earned)),
+      name: ['tea','meal','trip'].includes(goal.id) && goal.name === translate(goal.id,'zh') ? tr(goal.id) : goal.name, done,
+      detail: label + ' · ' + (done ? tr('done') : tr('left') + ' ' + money(goal.cents - earned, goal.currency || 'CNY')),
       fraction: Math.min(1, earned / goal.cents)
     };
   });
   const total = values.filter(g => g.done).length;
   if (!privacy && reached !== undefined && total > reached) {
-    message(demoStarted ? '奶茶目标达成！今天多了一点甜。' : '又完成了一个小目标！');
+    message(tr('congrats'));
     $('wallet').classList.add('celebrate');
   }
   reached = privacy ? undefined : total;
@@ -102,26 +119,37 @@ function tick() {
     const today = snapshot(state.history, now);
     const { elapsed, total, hourlyYuan, earnedCents, remaining } = today;
     const progress = total ? elapsed / total : 0;
-    const [, month, day] = today.date.split('-');
-    const weekday = new Date(today.date + 'T00:00:00Z').getUTCDay();
-    $('date').textContent = Number(month) + ' 月 ' + Number(day) + ' 日 · 周' + '日一二三四五六'[weekday];
-    $('status').textContent = statusLabels[today.state][0];
-    $('clockLabel').textContent = statusLabels[today.state][1];
-    $('clock').textContent = today.state === 'rest' ? '好好休息' :
-      today.state === 'after' ? '生活时间' : countdown(remaining);
+    rateCurrency = today.currency || 'CNY';
+    const clockView = state.view === 'clock';
+    $('date').textContent = new Intl.DateTimeFormat(locale(state.language), {month:'short',day:'numeric',weekday:'short',timeZone:'UTC'}).format(new Date(today.date+'T12:00:00Z'));
+    $('status').textContent = tr(today.state);
+    $('clockLabel').textContent = tr(today.state === 'before' ? 'start' : ['rest','after'].includes(today.state) ? 'schedule' : 'end');
+    $('clock').textContent = ['rest','after'].includes(today.state) ? tr(today.state) : countdown(remaining);
+    $('clock').hidden = $('clockLabel').hidden = !clockView;
+    $('amount').parentNode.hidden = clockView;
+    $('earnIcon').toggleAttribute('hidden',!clockView);
+    $('clockIcon').toggleAttribute('hidden',clockView);
+    label('switchView',tr(clockView ? 'toEarn' : 'toClock'));
+    $('switchView').setAttribute('aria-pressed',String(clockView));
     const hidden = state.privacy;
-    $('amount').textContent = hidden ? '¥•••' : money(earnedCents);
+    $('amount').textContent = hidden ? '•••' : money(earnedCents,rateCurrency);
+    $('amount').classList.toggle('long',$('amount').textContent.length > 10);
+    const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const days = paydayDistance(dateKey(now, localZone), state.payday);
+    $('payHint').hidden = days == null;
+    $('payHint').textContent = days == null ? '' : days === 0 ? tr('payToday') : tr('payday').replace('{n}',days);
     $('progress').hidden = hidden || !total;
     $('progress').querySelector('progress').value = hidden ? 0 : progress;
     $('percent').textContent = hidden ? '' : Math.floor(progress * 100) + '%';
     $('eye').setAttribute('aria-pressed', String(hidden));
     $('eye').querySelector('use').setAttribute('href', hidden ? '#i-hidden' : '#i-eye');
     drawWallet($('wallet'), progress, hidden);
+    $('wallet').setAttribute('aria-label',hidden ? tr('hidden') : tr('progress')+' '+$('percent').textContent);
     setRate('second', hidden ? '•••' : rate(hourlyYuan / 3600, 4));
     setRate('minute', hidden ? '•••' : rate(hourlyYuan / 60, 2));
     setRate('hour', hidden ? '•••' : rate(hourlyYuan, 2));
-    $('note').textContent = demoStarted ? '演示使用虚构数据，不会保存' :
-      hidden ? '隐私模式已开启' : '按工作时间估算 · ' + state.history[0].zone;
+    $('note').textContent = demoStarted ? tr('simulated') :
+      hidden ? tr('hidden') : tr('estimate') + ' · ' + state.history[0].zone;
     renderGoals(today, now);
     timer = setTimeout(tick, 1010 - now % 1000);
   } catch (error) {
@@ -130,7 +158,8 @@ function tick() {
 }
 
 function render(next) {
-  state = next;
+  state = {language:'zh-CN', currency:'CNY', view:'earnings', payday:null, ...next};
+  localize();
   const configured = !!state.history.length;
   clearTimeout(timer);
   reached = undefined;
@@ -138,11 +167,12 @@ function render(next) {
   $('mode').hidden = $('endDemo').hidden = !demoStarted;
   $('panel').hidden = !popup || !!demoStarted || !windowId;
   $('welcome').hidden = configured;
-  $('eye').hidden = !configured;
+  $('switchView').hidden = $('eye').hidden = !configured;
   $('dashboard').hidden = !configured || document.hidden;
   if (configured) tick();
   else {
     drawWallet($('intro'), 0.62);
+    $('intro').setAttribute('aria-label',tr('progress'));
     $('list').replaceChildren();
     lastGoals = '';
     for (const id of ['amount', 'clock', 'hour', 'minute', 'second', 'percent', 'note']) $(id).textContent = '';
@@ -154,7 +184,17 @@ async function refresh() {
   const id = ++loadId;
   try {
     const next = await readState();
-    if (id === loadId && !demoStarted) render(next);
+    if (id === loadId && !demoStarted) {
+      render(next);
+      if (!requestedSetup && !next.history.length) {
+        const sidePanel = !popup && !(await chrome.tabs.getCurrent()) && (await chrome.runtime.getContexts({contextTypes:['SIDE_PANEL'], documentUrls:[location.href]})).length > 0;
+        if (popup || sidePanel) {
+          requestedSetup = true;
+          try { await chrome.runtime.sendMessage({type:'first-open'}); }
+          catch { requestedSetup = false; }
+        }
+      }
+    }
   } catch (error) {
     if (id === loadId && !demoStarted) fail(error);
   }
@@ -163,11 +203,12 @@ async function refresh() {
 function startDemo() {
   demoStarted = Date.now();
   const from = '2026-01-05';
-  const plan = { ...defaultPlan(), from, zone: 'Asia/Shanghai', monthlyCents: 88000 };
+  const currency = state?.currency || 'CNY';
+  const plan = { ...defaultPlan(), currency, from, zone: 'Asia/Shanghai', monthlyCents: 88000 };
   render({
-    history: [plan], privacy: false, goals: [
-      { name: '一杯奶茶', mode: 'daily', cents: 2000, from },
-      { name: '一顿好饭', mode: 'daily', cents: 5000, from }
+    language: state?.language || 'system', view:'earnings', payday:null, history: [plan], privacy: false, goals: [
+      { id:'tea', currency, name: '一杯奶茶', mode: 'daily', cents: 2000, from },
+      { id:'meal', currency, name: '一顿好饭', mode: 'daily', cents: 5000, from }
     ]
   });
 }
@@ -182,26 +223,28 @@ $('endDemo').onclick = () => {
   refresh();
 };
 $('more').onclick = () => { expanded = !expanded; tick(); };
-$('eye').onclick = async () => {
-  const next = { ...state, privacy: !state.privacy };
+async function changeSetting(id,changes) {
+  const next = { ...state, ...changes };
   if (demoStarted) return render(next);
-  $('eye').disabled = true;
+  $(id).disabled = true;
   try {
     await saveState(next);
     await refresh();
   } catch (error) {
     await refresh();
-    message(error.message);
+    message(tr('saveError'));
   } finally {
-    $('eye').disabled = false;
+    $(id).disabled = false;
   }
-};
+}
+$('eye').onclick = () => changeSetting('eye',{privacy:!state.privacy});
+$('switchView').onclick = () => changeSetting('switchView',{view:state.view === 'clock' ? 'earnings' : 'clock'});
 $('panel').onclick = async () => {
   try {
     await chrome.sidePanel.open({ windowId });
     window.close();
   } catch {
-    message('请在 Chrome 侧边栏中选择「薪动日常」。');
+    message(tr('panel'));
   }
 };
 
@@ -223,5 +266,7 @@ if (popup) {
     $('panel').hidden = !!demoStarted;
   });
 }
-if (new URLSearchParams(location.search).get('demo') === '1') startDemo();
+if (new URLSearchParams(location.search).get('demo') === '1') {
+  readState().then(saved => { state = saved; startDemo(); }).catch(fail);
+}
 else refresh();

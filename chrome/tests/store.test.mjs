@@ -44,7 +44,7 @@ function browser(t) {
   };
   const chrome = {
     storage: { local, onChanged },
-    runtime: { onInstalled: event(), onStartup: event() },
+    runtime: { onMessage: event(), onInstalled: event(), onStartup: event() },
     action: {
       async setBadgeBackgroundColor() {},
       async setBadgeText({ text }) { session.badges.push(text); },
@@ -335,5 +335,23 @@ test('MV3 package has only local capabilities and blocks external connections', 
     const source = await read(file);
     assert.doesNotMatch(source, /\b(?:fetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|chrome\.storage\.sync)/, file);
     assert.doesNotMatch(source, /(?:src\s*=\s*["']|url\(\s*["']?)https?:/i, file);
+  }
+});
+
+test('view and independent preferences survive reopening and preserve old denominations', async t => {
+  const session = browser(t);
+  session.data = legacy();
+  const old = await readState();
+  const saved = await saveState({ ...old, view: 'clock', language: 'ja', currency: 'USD', payday: 31 });
+  assert.deepEqual(await readState(), saved);
+  assert.deepEqual(saved.history, old.history);
+  assert.deepEqual(saved.goals, old.goals);
+  assertEncrypted(session.data);
+  const edited = await saveState({ ...saved, language: 'ko' });
+  assert.equal(edited.currency, 'USD');
+  assert.equal(edited.view, 'clock');
+  for (const change of [{ payday: 32 }, { language: 'de' }, { currency: 'abc' }, { view: 'other' }]) {
+    await assert.rejects(saveState({ ...edited, ...change }));
+    assert.deepEqual(await readState(), edited);
   }
 });

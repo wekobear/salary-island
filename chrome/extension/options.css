@@ -127,3 +127,6 @@ dialog::backdrop { background: #000a; }
   .panel > p { padding: 9px 0; }
   footer { margin-top: 10px; padding: 10px 0; }
 }
+.choices {display:flex; flex-wrap:wrap; gap:.45rem; margin-bottom:1.2rem}
+.choices button[aria-pressed=true] {color:#10291e;background:#a5efbb;border-color:#a5efbb}
+#payday {max-width:6rem}

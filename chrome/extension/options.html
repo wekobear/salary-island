@@ -30,11 +30,12 @@
         <p>金额、作息和快乐清单都藏好了。</p>
         <button id="unhide" class="primary">关闭隐私模式后编辑</button>
       </div>
-      <form id="planForm" hidden autocomplete="off">
+      <form novalidate id="planForm" hidden autocomplete="off">
+        <section><h2>语言</h2><div class="choices" id="languages" role="group" aria-label="语言"></div><h2>工资币种</h2><div class="choices" id="currencies" role="group" aria-label="工资币种"></div></section>
         <section>
           <h2>月薪</h2>
           <div class="panel">
-            <label class="row" for="salary">固定月薪<span class="inline money">¥ <input id="salary" inputmode="decimal" placeholder="例如 12000.00" required aria-label="固定月薪，单位元"></span></label>
+            <label class="row" for="salary">固定月薪<span class="inline money"><b id="salaryUnit"></b> <input id="salary" inputmode="decimal" placeholder="例如 12000.00" required aria-label="固定月薪"></span></label>
             <p>月薪与作息仅用于估算收入和目标进度。保存时在本机加密，不上传。</p>
           </div>
         </section>
@@ -52,6 +53,7 @@
           </div>
         </section>
         <section>
+          <label class="panel row">发薪日（可选）<input id="payday" type="number" min="1" max="31" step="1" placeholder="1–31"></label>
           <details class="panel">
             <summary>临时休息与补班</summary>
             <p>节假日和调休请手动添加，临时安排优先于每周作息。</p>
@@ -72,7 +74,7 @@
           <button class="primary" type="button" id="savePlan" hidden>同意并保存到本机</button>
         </footer>
       </form>
-      <form id="goalForm" hidden autocomplete="off">
+      <form novalidate id="goalForm" hidden autocomplete="off">
         <section>
           <h2>我的目标 <span id="count"></span></h2>
           <div class="panel">
@@ -108,7 +110,7 @@
   <template id="goalTemplate">
     <div class="goal">
       <input class="name" aria-label="目标名称" placeholder="例如 一杯奶茶" maxlength="16" required>
-      <label class="inline money">¥ <input class="amount" aria-label="目标金额，单位元" inputmode="decimal" placeholder="金额" required></label>
+      <label class="inline money"><b class="goalUnit"></b> <input class="amount" aria-label="目标金额" inputmode="decimal" placeholder="金额" required></label>
       <select class="mode" aria-label="进度方式"><option value="daily">每日目标</option><option value="cumulative">跨天累计</option></select>
       <button type="button" class="remove" aria-label="移除目标">移除</button>
     </div>

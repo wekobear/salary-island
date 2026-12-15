@@ -1,6 +1,8 @@
 import { seal, unseal } from './vault.js';
 import { dateKey, validatePlan } from './engine.js';
 
+import { currencies, languages, defaultCurrency } from './preferences.js';
+
 export const KEY = 'salaryIsland';
 const SCHEMA = 1;
 
@@ -15,7 +17,7 @@ export function defaultPlan() {
 
 function initial(revision = 0) {
   return {
-    schema: SCHEMA, revision, privacy: false, badge: true, history: [],
+    schema: SCHEMA, revision, language: 'system', currency: defaultCurrency(), view: 'earnings', payday: null, privacy: false, badge: true, history: [],
     goals: [
       { id: 'tea', name: '一杯奶茶', cents: 2000, mode: 'daily', from: '' },
       { id: 'meal', name: '一顿好饭', cents: 5000, mode: 'daily', from: '' },
@@ -30,10 +32,16 @@ function check(state) {
       !Array.isArray(state.history) || !Array.isArray(state.goals)) {
     throw new Error('无法识别本地设置，原数据已保留。请检查扩展版本。');
   }
+  if ((state.language !== undefined && !languages.includes(state.language)) ||
+      (state.currency !== undefined && !currencies.includes(state.currency)) ||
+      (state.view !== undefined && !['earnings', 'clock'].includes(state.view)) ||
+      (state.payday != null && !(Number.isInteger(state.payday) && state.payday >= 1 && state.payday <= 31))) {
+    throw new Error('无法识别本地设置，原数据已保留。请检查扩展版本。');
+  }
   let previous = '';
   for (const plan of state.history) {
     validatePlan(plan);
-    if (plan.from <= previous || plan.zone !== state.history[0].zone) {
+    if ((plan.currency !== undefined && !currencies.includes(plan.currency)) || plan.from <= previous || plan.zone !== state.history[0].zone) {
       throw new Error('计划日期或时区不一致，未覆盖原数据。');
     }
     previous = plan.from;
@@ -41,7 +49,7 @@ function check(state) {
   const ids = new Set();
   if (state.goals.length > 5) throw new Error('最多设置五个目标。');
   for (const goal of state.goals) {
-    if (typeof goal.id !== 'string' || !goal.id || ids.has(goal.id) ||
+    if ((goal.currency !== undefined && !currencies.includes(goal.currency)) || typeof goal.id !== 'string' || !goal.id || ids.has(goal.id) ||
         typeof goal.name !== 'string' || !goal.name.trim() || [...goal.name].length > 16 ||
         !Number.isSafeInteger(goal.cents) || goal.cents < 1 || goal.cents > 100_000_000_000 ||
         !['daily', 'cumulative'].includes(goal.mode)) {
@@ -100,7 +108,10 @@ export function saveState(value) {
   return commit(next.revision, () => {
     if (next.history.length) {
       for (const goal of next.goals) {
-        if (!goal.from) goal.from = next.history[0].from;
+        if (!goal.from) {
+          goal.from = next.history[0].from;
+          goal.currency ??= next.history[0].currency ?? 'CNY';
+        }
       }
     }
     return next;

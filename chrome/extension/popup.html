@@ -24,6 +24,7 @@
       <span id="mode" hidden>演示数据</span>
       <nav>
         <button class="icon" id="eye" title="隐私模式" aria-label="隐私模式" aria-pressed="false" hidden><svg><use href="#i-eye"/></svg></button>
+        <button class="icon" id="switchView" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g id="clockIcon"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></g><g id="earnIcon" hidden><path d="M3 7h17v12H3zM3 7l13-4v4M16 11h5v4h-5z"/></g></svg></button>
         <button class="icon" id="panel" title="在侧边栏常驻" aria-label="在侧边栏常驻" hidden><svg><use href="#i-panel"/></svg></button>
         <button class="icon" id="settings" title="薪酬与作息设置" aria-label="薪酬与作息设置"><svg><use href="#i-settings"/></svg></button>
       </nav>
@@ -43,11 +44,11 @@
           <div>
             <div class="label" id="clockLabel">距下班还有</div>
             <div id="clock" class="number"></div>
-            <div class="income"><span class="label">今日估算</span><strong id="amount"></strong></div>
+            <div class="income"><span class="label" id="earnedLabel">今日已赚（估算）</span><strong id="amount"></strong></div>
           </div>
           <canvas role="img" id="wallet"></canvas>
         </div>
-        <div class="progress" id="progress"><progress value="0" max="1" aria-label="今日计薪进度"></progress><span id="percent"></span></div>
+        <small id="payHint" hidden></small><div class="progress" id="progress"><progress value="0" max="1" aria-label="今日计薪进度"></progress><span id="percent"></span></div>
       </section>
       <section class="rates" aria-label="估算收入">
         <div>每秒<strong id="second"></strong></div>

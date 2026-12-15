@@ -1,3 +1,5 @@
+import {locale, formatMoney, defaultCurrency} from './preferences.js';
+import {translate, localize} from './options-strings.js';
 import { clearState, defaultPlan, readState, saveState } from './store.js';
 import { dateKey, snapshot, validatePlan } from './engine.js';
 
@@ -7,7 +9,8 @@ const pages = {
   goals: ['快乐清单', '给喜欢的东西定个目标。每个目标独立计算，不扣除收入。', 'goalForm'],
   privacy: ['偏好与隐私', '这里的开关会立即生效。', 'preferences'],
 };
-const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
+let currency;
+const tr = text => translate(text, locale(state?.language ?? 'zh-CN'));
 const timeFields = ['start', 'end', 'breakStart', 'breakEnd'];
 let state;
 let exceptions;
@@ -20,7 +23,7 @@ let conflict = false;
 
 function notify(text = '', error = false) {
   const status = byId('status');
-  status.textContent = text;
+  status.textContent = tr(text);
   status.classList.toggle('error', error);
   if (text) status.scrollIntoView({ block: 'nearest' });
 }
@@ -31,8 +34,8 @@ function showPage() {
   const [title, subtitle] = pages[key];
   const locked = state.privacy && key !== 'privacy';
   if (state.privacy) invalidatePreview();
-  byId('heading').textContent = title;
-  byId('subtitle').textContent = locked ? '隐私模式下只显示时间信息。' : subtitle;
+  byId('heading').textContent = tr(title);
+  byId('subtitle').textContent = tr(locked ? '隐私模式下只显示时间信息。' : subtitle);
   byId('locked').hidden = !locked;
   for (const [page, [, , panel]] of Object.entries(pages)) {
     byId(panel).hidden = locked || page !== key;
@@ -50,7 +53,7 @@ function cents(value) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) throw new Error('请输入正数金额，最多保留两位小数。');
   const [whole, decimal = ''] = trimmed.split('.');
   const amount = Number(whole) * 100 + Number(decimal.padEnd(2, '0'));
-  if (amount < 1 || amount > 100_000_000_000) throw new Error('金额须大于零且不超过 10 亿元。');
+  if (amount < 1 || amount > 100_000_000_000) throw new Error('金额须大于零且不超过 10 亿。');
   return amount;
 }
 
@@ -69,7 +72,7 @@ function invalidatePreview() {
   byId('hourly').textContent = '';
   byId('savePlan').hidden = true;
   byId('preview').hidden = false;
-  byId('preview').textContent = state.history.length ? '预览变更' : '看看我的时薪';
+  byId('preview').textContent = tr(state.history.length ? '预览变更' : '看看我的时薪');
 }
 
 function planChanged() {
@@ -85,11 +88,11 @@ function renderExceptions() {
   for (const date of Object.keys(exceptions).sort()) {
     const item = document.createElement('li');
     item.className = 'row';
-    item.textContent = date + (exceptions[date] ? ' · 补班' : ' · 休息');
+    item.textContent = date + ' · ' + tr(exceptions[date] ? '补班' : '休息');
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = '移除';
-    remove.setAttribute('aria-label', '移除 ' + date + ' 的临时安排');
+    remove.textContent = tr('移除');
+    remove.setAttribute('aria-label', tr('移除') + ' ' + date);
     remove.addEventListener('click', () => {
       delete exceptions[date];
       renderExceptions();
@@ -100,14 +103,58 @@ function renderExceptions() {
   }
 }
 
+function choices() {
+  const language = locale(state.language ?? 'zh-CN');
+  document.documentElement.lang = language;
+  const labels = {system: tr('跟随系统'), 'zh-CN':'简体中文', en:'English', ja:'日本語', ko:'한국어'};
+  for (const [id, values] of [['languages', Object.keys(labels)], ['currencies', ['CNY','USD','EUR','GBP','JPY','HKD']]]) {
+    const langs = id === 'languages';
+    byId(id).replaceChildren(...values.map(value => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = langs ? labels[value] : value;
+      button.setAttribute('aria-pressed', String(value === (langs ? state.language || 'zh-CN' : currency)));
+      button.onclick = async () => {
+        if (langs) {
+          await persist({language:value}, '');
+          localize(document, locale(state.language ?? 'zh-CN'));
+          for (const field of document.querySelectorAll('[data-default-name]')) field.value = tr(field.dataset.defaultName);
+          renderExceptions();
+          showPage();
+          invalidatePreview();
+        } else if (currency !== value) {
+          currency = value;
+          byId('salary').value = '';
+          planChanged();
+        }
+        choices();
+        byId(id).children[values.indexOf(value)].focus();
+      };
+      return button;
+    }));
+  }
+  byId('salaryUnit').textContent = currency;
+  byId('salary').setAttribute('aria-label', tr('固定月薪') + ' (' + currency + ')');
+  for (const row of byId('goalRows').children) {
+    row.querySelector('.amount').setAttribute('aria-label', tr('目标金额') + ' (' + row.dataset.currency + ')');
+  }
+  for (const day of byId('days').children) {
+    day.textContent = new Intl.DateTimeFormat(language,{weekday:'short',timeZone:'UTC'}).format(Date.UTC(2023,0,1+Number(day.value)));
+    day.setAttribute('aria-label',day.textContent);
+  }
+}
+
 function fillPlan() {
   const plan = state.history.at(-1) ?? defaultPlan();
+  currency = plan.currency || state.currency || (state.history.length ? 'CNY' : defaultCurrency());
+  byId('payday').value = state.payday ?? '';
+  choices();
   byId('salary').value = plan.monthlyCents ? (plan.monthlyCents / 100).toFixed(2) : '';
   for (const key of [...timeFields, 'zone']) byId(key).value = plan[key];
   byId('zone').disabled = state.history.length > 0;
-  byId('zoneHint').textContent = state.history.length
+  byId('zoneHint').textContent = tr(state.history.length
     ? '已有历史计划。为保证每天的收入按同一时区结算，工作时区已锁定。'
-    : '首次保存后，工作时区将锁定。节假日请在下方手动设置。';
+    : '首次保存后，工作时区将锁定。节假日请在下方手动设置。');
   byId('hasBreak').checked = plan.hasBreak;
   byId('paidBreak').checked = plan.paidBreak;
   for (const button of byId('days').children) {
@@ -123,10 +170,11 @@ function fillPlan() {
 }
 
 function proposedHistory() {
+  if (['start', 'end', ...(byId('hasBreak').checked ? ['breakStart', 'breakEnd'] : [])].some(id => !byId(id).validity.valid)) throw new Error('请使用 HH:mm 格式的时间。');
   const zone = byId('zone').value.trim();
   const from = dateKey(Date.now(), zone);
   const plan = {
-    from, zone, monthlyCents: cents(byId('salary').value),
+    from, zone, currency, monthlyCents: cents(byId('salary').value),
     days: [...byId('days').children].filter(day => day.ariaPressed === 'true').map(day => Number(day.value)),
     hasBreak: byId('hasBreak').checked,
     paidBreak: byId('paidBreak').checked,
@@ -147,8 +195,16 @@ function updateGoalCount() {
 
 function addGoal(goal) {
   const row = byId('goalTemplate').content.firstElementChild.cloneNode(true);
+  row.dataset.currency = goal?.currency || (goal && state.history.length ? 'CNY' : currency);
+  row.querySelector('.goalUnit').textContent = row.dataset.currency;
+  localize(row, locale(state.language ?? 'zh-CN'));
+  row.querySelector('.amount').setAttribute('aria-label', tr('目标金额') + ' (' + row.dataset.currency + ')');
   row.dataset.id = goal?.id ?? crypto.randomUUID();
-  row.querySelector('.name').value = goal?.name ?? '';
+  const name = row.querySelector('.name');
+  const defaults = {tea:'一杯奶茶',meal:'一顿好饭',trip:'周末去海边'};
+  if (goal && defaults[goal.id] === goal.name) name.dataset.defaultName = goal.name;
+  name.value = name.dataset.defaultName ? tr(goal.name) : goal?.name ?? '';
+  name.oninput = () => delete name.dataset.defaultName;
   row.querySelector('.amount').value = goal?.cents ? (goal.cents / 100).toFixed(2) : '';
   row.querySelector('.mode').value = goal?.mode ?? 'daily';
   row.querySelector('.remove').addEventListener('click', () => {
@@ -170,6 +226,7 @@ function fillGoals() {
 
 function renderAll(next) {
   state = next;
+  localize(document, locale(state.language ?? 'zh-CN'));
   conflict = false;
   byId('conflict').hidden = true;
   fillPlan();
@@ -232,7 +289,7 @@ async function persist(changes, saved, reset = false) {
       link.href = 'popup.html';
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = '查看面板 ↗';
+      link.textContent = tr('查看面板 ↗');
       byId('status').append(link);
     }
   } catch (error) {
@@ -285,12 +342,13 @@ function bindControls() {
   byId('planForm').addEventListener('submit', event => {
     event.preventDefault();
     try {
+      if (!byId('payday').validity.valid) throw new Error('请输入 1 至 31 的整数，或留空。');
       const history = proposedHistory();
       const result = snapshot(history, Date.now());
       if (!result.monthSeconds) throw new Error('本月没有计薪时间，请检查工作日或临时安排。');
       preview = { history, date: result.date };
-      byId('daily').textContent = money.format(result.dayCents / 100);
-      byId('hourly').textContent = money.format(result.hourlyYuan);
+      byId('daily').textContent = formatMoney(result.dayCents, currency, state.language ?? 'zh-CN');
+      byId('hourly').textContent = formatMoney(result.hourlyYuan * 100, currency, state.language ?? 'zh-CN');
       byId('estimate').hidden = false;
       byId('preview').hidden = true;
       byId('savePlan').hidden = false;
@@ -304,7 +362,7 @@ function bindControls() {
         invalidatePreview();
         throw new Error('日期或计划已变化，请重新预览。');
       }
-      persist({ history: preview.history }, '薪酬与作息已保存。');
+      persist({ history: preview.history, currency, payday: byId('payday').value ? Number(byId('payday').value) : null }, '薪酬与作息已保存。');
     } catch (error) { notify(error.message, true); }
   });
 
@@ -321,14 +379,15 @@ function bindControls() {
       if (!state.history.length) throw new Error('请先在「薪酬与作息」保存月薪和作息。');
       const today = dateKey(Date.now(), state.history[0].zone);
       const goals = [...byId('goalRows').children].map(row => {
-        const name = row.querySelector('.name').value.trim();
+        const field = row.querySelector('.name');
+        const name = field.dataset.defaultName || field.value.trim();
         if (!name) throw new Error('请填写目标名称。');
         const id = row.dataset.id;
         const mode = row.querySelector('.mode').value;
         const previous = state.goals.find(goal => goal.id === id);
         const continuing = mode === 'cumulative' && previous?.mode === 'cumulative';
         return {
-          id, name, mode, cents: cents(row.querySelector('.amount').value),
+          id, name, mode, currency: row.dataset.currency, cents: cents(row.querySelector('.amount').value),
           from: continuing && previous.from ? previous.from : today,
         };
       });

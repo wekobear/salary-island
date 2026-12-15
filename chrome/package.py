@@ -14,6 +14,7 @@ assert manifest["version"] == json.loads((root / "package.json").read_text())["v
 files = [
     "manifest.json", "engine.js", "store.js", "vault.js", "wallet.js", "worker.js",
     "popup.html", "popup.css", "popup.js", "options.html", "options.css", "options.js",
+    "preferences.js", "onboarding.js", "options-strings.js", "popup-strings.js",
     *manifest["icons"].values()
 ]
 assert set(files) == {str(p.relative_to(source)) for p in source.rglob("*") if p.is_file() and p.name != ".DS_Store"}

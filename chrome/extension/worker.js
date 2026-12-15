@@ -1,6 +1,8 @@
 import { snapshot } from './engine.js';
 import { readState, KEY } from './store.js';
 
+import { introduceSettings, rememberExistingInstall } from './onboarding.js';
+
 const alarm = 'work-progress';
 let pending = Promise.resolve();
 
@@ -29,7 +31,15 @@ function refresh() {
   pending = pending.catch(() => {}).then(update);
 }
 
-chrome.runtime.onInstalled.addListener(refresh);
+chrome.runtime.onInstalled.addListener(details => {
+  if (details?.reason === 'update') rememberExistingInstall();
+  refresh();
+});
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || message?.type !== 'first-open') return;
+  introduceSettings().then(opened => respond({ opened }), () => respond({ opened: false }));
+  return true;
+});
 chrome.runtime.onStartup.addListener(refresh);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[KEY]) refresh();

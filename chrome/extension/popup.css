@@ -94,3 +94,11 @@ footer { font-size: 11px; color: #9aaea3; padding-top: 13px }
   #mode { font-size: 10px; padding: 2px 4px }
 }
 @media (prefers-reduced-motion: reduce) { *, #wallet.celebrate { animation: none; transition: none } }
+
+.income { display:grid; gap:5px; margin:0 }
+#amount { font-size:clamp(26px,9vw,42px); font-variant-numeric:tabular-nums; letter-spacing:-.035em }
+#amount.long {font-size:clamp(19px,6vw,29px)}
+#wallet {width:62px;height:52px}
+#payHint {display:block;color:var(--muted);font-size:11px;margin:0 0 7px}
+[hidden] {display:none!important}
+.icon:focus-visible {outline:2px solid var(--mint);outline-offset:2px}

@@ -29,7 +29,7 @@ test('native A01–A04: exact clock boundaries, unpaid lunch, daily cap and rest
   ];
   for (const [time, state, remaining, elapsed, earnedCents] of cases) {
     assert.deepEqual(snapshot(history, monday(time)), {
-      date: '2026-01-05', state, remaining, elapsed, total: 28800,
+      date: '2026-01-05', currency: 'CNY', state, remaining, elapsed, total: 28800,
       earnedCents, dayCents: 80000, hourlyYuan: 100, monthSeconds: 22 * 28800,
     });
   }
@@ -153,5 +153,20 @@ test('each new plan preserves all settled days and projects only its own remaini
       assert.equal(cumulative(history, '2026-01-01', end),
         previous + Math.floor(2_345_678 * hours / projected));
     }
+  }
+});
+
+test('historical totals match independent daily sums in each original currency', () => {
+  const history = [plan(), plan({ from: '2026-01-09', currency: 'JPY' }),
+    plan({ from: '2026-02-03', currency: 'CNY' })];
+  const totals = { CNY: 0, JPY: 0, USD: 0 };
+  for (let day = 0; day < 48; day++) {
+    const now = at('2026-01-01', '19:00:00') + day * 86400000;
+    const today = snapshot(history, now);
+    totals[today.currency] += today.earnedCents;
+    for (const [currency, expected] of Object.entries(totals)) {
+      assert.equal(cumulative(history, history[0].from, now, currency), expected);
+    }
+    assert.equal(cumulative(history, history[0].from, now), totals[today.currency]);
   }
 });

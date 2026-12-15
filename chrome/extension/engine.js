@@ -59,7 +59,7 @@ export function validatePlan(plan) {
   civilDay(plan.from);
   formatter(plan.zone);
   if (!Number.isSafeInteger(plan.monthlyCents) || plan.monthlyCents < 1 || plan.monthlyCents > 100_000_000_000) {
-    throw new Error('月薪须大于零，且不超过 10 亿元。');
+    throw new Error('月薪须大于零，且不超过 10 亿。');
   }
   if (!Array.isArray(plan.days) || !plan.days.length ||
       !plan.days.every(day => Number.isInteger(day) && day >= 0 && day <= 6)) {
@@ -143,7 +143,7 @@ function monthPlan(plans, key) {
   let active;
   let priorSeconds = 0;
   let monthSeconds = 0;
-  let settled = 0;
+  const settled = new Map();
   for (let day = first; day < first + 31 * DAY; day += DAY) {
     const date = isoDay(day);
     if (!date.startsWith(key)) break;
@@ -165,9 +165,10 @@ function monthPlan(plans, key) {
     const work = projection.get(date);
     const monthly = plan.monthlyCents;
     const dayCents = cents(monthly, work.total, monthSeconds);
-    entries.set(date, { ...work, monthly, monthSeconds, dayCents, prior: settled });
+    const currency = plan.currency ?? 'CNY';
+    entries.set(date, { ...work, monthly, monthSeconds, dayCents, currency, prior: new Map(settled) });
     priorSeconds += work.total;
-    if (date >= plans[0].from) settled += dayCents;
+    if (date >= plans[0].from) settled.set(currency, (settled.get(currency) ?? 0) + dayCents);
   }
   return { entries, settled };
 }
@@ -199,7 +200,7 @@ function current(schedule, now) {
   const { monthly, monthSeconds, start, end, total, intervals } = entry;
   const hourlyYuan = date >= schedule.from && monthSeconds ? monthly * 36 / monthSeconds : 0;
   if (date < schedule.from || !total) {
-    return { date, state: 'rest', remaining: 0, elapsed: 0, total: 0,
+    return { date, currency: entry.currency, state: 'rest', remaining: 0, elapsed: 0, total: 0,
       earnedCents: 0, dayCents: 0, hourlyYuan, monthSeconds };
   }
   let state;
@@ -209,7 +210,7 @@ function current(schedule, now) {
   const remaining = Math.max(0, Math.ceil(((state === 'before' ? start : end) - now) / 1000));
   const elapsed = intervals.reduce((sum, [a, b]) =>
     sum + Math.max(0, Math.floor((Math.min(now, b) - a) / 1000)), 0);
-  return { date, state, remaining, elapsed, total, earnedCents: cents(monthly, elapsed, monthSeconds),
+  return { date, currency: entry.currency, state, remaining, elapsed, total, earnedCents: cents(monthly, elapsed, monthSeconds),
     dayCents: entry.dayCents, hourlyYuan, monthSeconds };
 }
 
@@ -217,22 +218,25 @@ export function snapshot(history, now = Date.now()) {
   return current(calendar(history), now);
 }
 
-export function cumulative(history, fromDate, now = Date.now()) {
+export function cumulative(history, fromDate, now = Date.now(), currency) {
   const schedule = calendar(history);
   civilDay(fromDate);
   const first = fromDate < schedule.from ? schedule.from : fromDate;
   const today = current(schedule, now);
   if (first > today.date) return 0;
-  const cachedTotal = schedule.totals.get(first);
-  if (cachedTotal?.through === today.date) return cachedTotal.prior + today.earnedCents;
+  currency ??= today.currency;
+  const todayAmount = today.currency === currency ? today.earnedCents : 0;
+  const key = first + currency;
+  const cachedTotal = schedule.totals.get(key);
+  if (cachedTotal?.through === today.date) return cachedTotal.prior + todayAmount;
   const endMonth = today.date.slice(0, 7);
   let month = first.slice(0, 7);
-  let prior = -schedule.month(month).entries.get(first).prior;
+  let prior = -(schedule.month(month).entries.get(first).prior.get(currency) ?? 0);
   while (month < endMonth) {
-    prior += schedule.month(month).settled;
+    prior += schedule.month(month).settled.get(currency) ?? 0;
     month = isoDay(civilDay(month + '-01') + 31 * DAY).slice(0, 7);
   }
-  prior += schedule.month(endMonth).entries.get(today.date).prior;
-  schedule.totals.set(first, { through: today.date, prior });
-  return prior + today.earnedCents;
+  prior += schedule.month(endMonth).entries.get(today.date).prior.get(currency) ?? 0;
+  schedule.totals.set(key, { through: today.date, prior });
+  return prior + todayAmount;
 }
