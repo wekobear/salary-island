@@ -1,20 +1,16 @@
 # 薪动日常 · Chrome 版
 
-本地开发版的弹窗默认显示按工时估算的今日收入。右上角小眼睛旁的按钮可切换到下班倒计时；扩展会记住选择。侧栏可常驻显示。首次打开时可在独立设置页选择语言、工资币种、作息及可选发薪日。
+0.0.2 版的弹窗默认显示按工时估算的今日收入。右上角小眼睛旁的按钮可切换到下班倒计时，扩展会记住选择。侧栏可常驻显示。首次打开时可在独立设置页选择语言、工资币种、作息及可选发薪日。
 
-在 Mac 上双击本目录的 `preview.command`，用 Chrome for Testing 的独立临时配置加载本地开发版。首次进入扩展管理页后，从工具栏扩展菜单打开「薪动日常」。
+[在 Chrome 应用商店查看薪动日常](https://chromewebstore.google.com/detail/ccbmepmehmpbdchfkiibagephfofmane) · [查看隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wekobear/salary-island/issues)
 
-[下载 Chrome 版 0.0.1](https://github.com/wekobear/salary-island/releases/download/chrome-v0.0.1/Salary-Island-Chrome-0.0.1.zip) · [查看隐私政策](PRIVACY.md) · [反馈问题](https://github.com/wekobear/salary-island/issues)
+## 本地预览
 
-![使用虚构数据的面板演示](store/01-dashboard.png)
-
-## 从 GitHub 安装
-
-适用于桌面版 Chrome 120 及以上。下载上方扩展 ZIP，解压到一个准备长期保留的文件夹。请勿选择 GitHub 自动生成的整个仓库源代码压缩包。
+适用于桌面版 Chrome 120 及以上。在装有 Playwright 版 Chrome for Testing 的 Mac 上可双击本目录的 `preview.command`，用独立临时配置加载扩展。也可以手动加载本分支的 `chrome/extension` 目录。
 
 1. 打开 `chrome://extensions`，开启「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择直接包含 `manifest.json` 的文件夹。
-3. 在 Chrome 的扩展菜单中固定「薪动日常」。点击图标，选择「先看奶茶演示」体验虚构数据，或输入月薪与作息，预览并保存。
+3. 在 Chrome 的扩展菜单中固定「薪动日常」。首次点击图标时，在设置页选择「播放奶茶演示」体验虚构数据，或输入月薪与作息，预览并保存。
 
 加载已解压的版本需要手动更新。更新前请保留原文件夹，覆盖其中的扩展文件后在扩展管理页点重新加载。卸载或换用不同扩展 ID 可能使原本机数据不可用。如果当前使用 1.0.0 或 1.0.1 预览包，正式编号从 0.0.1 重新开始。旧版记录格式仍兼容，原目录中的 1.0.0 明文记录首次读取时自动加密。扩展用 AES-256-GCM 加密本机设置和记录。请勿随意清除浏览器中的扩展密钥，失去密钥后无法恢复。使用同一浏览器配置的人仍能打开面板查看数据。此版本不读取 Mac 应用的数据，也不自动与其他浏览器或安装渠道同步。
 
